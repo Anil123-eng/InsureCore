@@ -1,0 +1,1148 @@
+openapi: 3.1.0
+info:
+  title: InsureCore API
+  version: 1.0.0
+  description: |
+    REST API for the InsureCore digital insurance platform. The Node/Express
+    service owns all authoritative policy, quote, claim, settlement and audit
+    data. The Python analytics service is internal-only and is never exposed
+    through this public contract.
+
+    All responses use a `{ data, error, meta }` envelope. Mutating claim,
+    quote-acceptance and settlement operations require an `Idempotency-Key`
+    header so retries cannot create or pay a claim twice.
+  contact:
+    name: InsureCore Engineering
+    email: engineering@insurecore.test
+  license:
+    name: Proprietary
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+  - url: https://app.insurecore.test/api/v1
+    description: Production (TLS terminated at nginx)
+tags:
+  - name: Health
+  - name: Auth
+  - name: Products
+  - name: Customers
+  - name: Quotes
+  - name: Policies
+  - name: Claims
+  - name: Documents
+  - name: Settlements
+  - name: Integrations
+  - name: Admin
+  - name: Dashboard
+security:
+  - bearerAuth: []
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      operationId: healthLive
+      summary: Liveness probe
+      security: []
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: healthReady
+      summary: Readiness probe including database, Redis and premium engine
+      security: []
+      responses:
+        '200':
+          description: All dependencies ready
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthEnvelope' }
+        '503':
+          description: At least one dependency is unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Register a policyholder account with a customer profile
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created and signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in and issue an access token plus rotating refresh cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+              description: HttpOnly refresh cookie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          description: Too many failed attempts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: Rotate the refresh cookie and issue a new access token
+      security: []
+      responses:
+        '200':
+          description: Refreshed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionEnvelope' }
+        '401':
+          description: Missing, expired, reused or revoked refresh token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the current refresh token family
+      security: []
+      responses:
+        '204':
+          description: Signed out
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: currentUser
+      summary: Return the authenticated user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change the current password and revoke all other sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 12 }
+      responses:
+        '200':
+          description: Password changed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /products:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      summary: List active insurance products
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Products
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductListEnvelope' }
+  /products/{productId}:
+    get:
+      tags: [Products]
+      operationId: getProduct
+      summary: Product details including coverage options
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductEnvelope' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /rating-rules/{ruleId}:
+    get:
+      tags: [Products]
+      operationId: getRatingRule
+      summary: Inspect a versioned rating rule (admin/underwriter)
+      parameters:
+        - name: ruleId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Rating rule
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /customers:
+    get:
+      tags: [Customers]
+      operationId: listCustomers
+      summary: List customers within the caller's record-level scope
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Customers with masked PII
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerListEnvelope' }
+  /customers/{customerId}:
+    get:
+      tags: [Customers]
+      operationId: getCustomer
+      summary: Customer detail with masked PII
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Customer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerEnvelope' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /customers/{customerId}/reveal:
+    post:
+      tags: [Customers]
+      operationId: revealCustomerPii
+      summary: Decrypt and reveal PII (audited as pii.revealed)
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      responses:
+        '200':
+          description: Revealed PII
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /quotes:
+    get:
+      tags: [Quotes]
+      operationId: listQuotes
+      summary: List quotes in the caller's scope
+      responses:
+        '200':
+          description: Quotes
+    post:
+      tags: [Quotes]
+      operationId: createQuote
+      summary: Price a quote using the Python rating engine
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      responses:
+        '201':
+          description: Quoted premium
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteEnvelope' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /quotes/{quoteId}:
+    get:
+      tags: [Quotes]
+      operationId: getQuote
+      summary: Quote detail
+      parameters:
+        - name: quoteId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Quote
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuoteEnvelope' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /quotes/{quoteId}/accept:
+    post:
+      tags: [Quotes]
+      operationId: acceptQuote
+      summary: Accept a quote and issue exactly one policy
+      parameters:
+        - name: quoteId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Policy issued
+        '409':
+          description: Quote already accepted or expired
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /quotes/{quoteId}/decline:
+    post:
+      tags: [Quotes]
+      operationId: declineQuote
+      summary: Decline an open quote
+      parameters:
+        - name: quoteId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200':
+          description: Declined
+  /policies:
+    get:
+      tags: [Policies]
+      operationId: listPolicies
+      summary: List policies in the caller's scope
+      responses:
+        '200':
+          description: Policies
+  /policies/{policyId}:
+    get:
+      tags: [Policies]
+      operationId: getPolicy
+      summary: Policy detail including coverages, endorsements and documents
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      responses:
+        '200':
+          description: Policy detail
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /policies/{policyId}/documents:
+    post:
+      tags: [Documents, Policies]
+      operationId: uploadPolicyDocument
+      summary: Upload evidence scanned for malware before use
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [documentType, file]
+              properties:
+                documentType:
+                  type: string
+                  enum: [identity, proof_of_loss, police_report, photo, invoice, other]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Document stored (clean or quarantined)
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+  /policies/{policyId}/endorsements:
+    post:
+      tags: [Policies]
+      operationId: requestEndorsement
+      summary: Request a mid-term policy endorsement
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EndorsementRequest' }
+      responses:
+        '201':
+          description: Endorsement requested
+  /endorsements/{endorsementId}/decision:
+    post:
+      tags: [Policies]
+      operationId: decideEndorsement
+      summary: Approve or reject an endorsement (underwriter/admin)
+      parameters:
+        - name: endorsementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Endorsement decided
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /policies/{policyId}/renewals:
+    post:
+      tags: [Policies]
+      operationId: createRenewal
+      summary: Quote and create a renewal
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      responses:
+        '201':
+          description: Renewal created
+  /claims:
+    get:
+      tags: [Claims]
+      operationId: listClaims
+      summary: List claims in the caller's scope
+      responses:
+        '200':
+          description: Claims
+    post:
+      tags: [Claims]
+      operationId: createClaim
+      summary: Submit a claim with evidence and check eligibility
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClaimCreateRequest' }
+      responses:
+        '201':
+          description: Claim submitted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimEnvelope' }
+        '409':
+          description: Policy not active or loss outside the policy period
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /claims/{claimId}:
+    get:
+      tags: [Claims]
+      operationId: getClaim
+      summary: Claim detail with assessment, eligibility and decisions
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      responses:
+        '200':
+          description: Claim
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimEnvelope' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /claims/{claimId}/timeline:
+    get:
+      tags: [Claims]
+      operationId: getClaimTimeline
+      summary: Immutable workflow timeline
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      responses:
+        '200':
+          description: Timeline
+  /claims/{claimId}/assess:
+    post:
+      tags: [Claims]
+      operationId: assessClaim
+      summary: Record a claims assessment and eligibility result
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClaimAssessmentRequest' }
+      responses:
+        '201':
+          description: Assessment recorded
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /claims/{claimId}/decision:
+    post:
+      tags: [Claims]
+      operationId: decideClaim
+      summary: Approve or reject a claim exactly once
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClaimDecisionRequest' }
+      responses:
+        '200':
+          description: Decision recorded
+        '409':
+          description: Claim already decided (database unique guarantee)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /claims/{claimId}/appeals:
+    post:
+      tags: [Claims]
+      operationId: submitAppeal
+      summary: Submit an appeal for a rejected or partially approved claim
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10 }
+      responses:
+        '201':
+          description: Appeal submitted
+  /appeals/{appealId}/decision:
+    post:
+      tags: [Claims]
+      operationId: decideAppeal
+      summary: Decide an appeal (a different reviewer is enforced)
+      parameters:
+        - name: appealId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Appeal decided
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /documents/{documentId}/content:
+    get:
+      tags: [Documents]
+      operationId: downloadDocument
+      summary: Stream an authorized document with no-store caching
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Document bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /settlements:
+    get:
+      tags: [Settlements]
+      operationId: listSettlements
+      summary: List settlements (finance/admin)
+      responses:
+        '200':
+          description: Settlements
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /settlements/claims/{claimId}:
+    post:
+      tags: [Settlements]
+      operationId: createSettlement
+      summary: Create the single live settlement for an approved claim
+      parameters:
+        - $ref: '#/components/parameters/ClaimId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: string, pattern: '^\\d+\\.\\d{2}$' }
+                overrideReason: { type: string, maxLength: 500 }
+                notes: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Settlement created
+        '409':
+          description: Claim has an active settlement
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /settlements/{settlementId}/execute:
+    post:
+      tags: [Settlements]
+      operationId: executeSettlement
+      summary: Charge the provider and mark a settlement paid exactly once
+      parameters:
+        - name: settlementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                simulateFailure: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Settlement paid (or already paid)
+        '409':
+          description: Settlement or claim is not payable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '502':
+          description: Provider declined the payment; failed attempt is recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /integrations/identity/verify:
+    post:
+      tags: [Integrations]
+      operationId: verifyIdentity
+      summary: Run the sandbox identity-verification provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customerId]
+              properties:
+                customerId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Verification result
+  /integrations/payments/simulate:
+    post:
+      tags: [Integrations]
+      operationId: simulatePayment
+      summary: Sandbox payment helper used by tests and demos
+      responses:
+        '200':
+          description: Simulated provider response
+  /integrations/notifications/test:
+    post:
+      tags: [Integrations]
+      operationId: sendTestNotification
+      summary: Send a sandbox email/SMS notification
+      responses:
+        '202':
+          description: Notification queued
+  /admin/users:
+    get:
+      tags: [Admin]
+      operationId: listUsers
+      summary: List users and roles (admin)
+      responses:
+        '200':
+          description: Users
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/users/{userId}/access:
+    patch:
+      tags: [Admin]
+      operationId: updateUserAccess
+      summary: Change a user's role or status and revoke live sessions
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Access updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/audit:
+    get:
+      tags: [Admin]
+      operationId: listAudit
+      summary: Query the append-only audit log (admin)
+      parameters:
+        - name: action
+          in: query
+          schema: { type: string }
+        - name: entityType
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Audit entries
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/audit/verify:
+    get:
+      tags: [Admin]
+      operationId: verifyAuditChain
+      summary: Verify the SHA-256 hash chain and report the first break
+      responses:
+        '200':
+          description: Chain verification result
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/analytics/summary:
+    get:
+      tags: [Admin, Dashboard]
+      operationId: analyticsSummary
+      summary: Read-only claims analytics proxied from the Python service
+      responses:
+        '200':
+          description: Analytics summary
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      operationId: dashboard
+      summary: Role-aware operational dashboard summary
+      responses:
+        '200':
+          description: Dashboard cards and task queues
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: insurecore_refresh
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Stable per logical operation; replays return the stored response.
+      schema: { type: string, minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
+    PolicyId:
+      name: policyId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ClaimId:
+      name: claimId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Authentication is required or the session was revoked
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: The caller lacks the role or record-level access
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: Resource not found or hidden from this caller
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    ValidationError:
+      description: Input failed validation
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    PayloadTooLarge:
+      description: Upload exceeds the configured limit
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    DependencyUnavailable:
+      description: A downstream service is unavailable or the circuit is open
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  schemas:
+    Error:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              message: { type: string }
+              code: { type: string }
+        requestId: { type: string, format: uuid }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: '#/components/schemas/Error' }
+    Meta:
+      type: object
+      properties:
+        requestId: { type: string }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        fullName: { type: string }
+        role:
+          type: string
+          enum: [policyholder, agent, underwriter, claims_officer, finance_officer, admin]
+    SessionEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            accessToken: { type: string }
+            expiresIn: { type: integer }
+            user: { $ref: '#/components/schemas/User' }
+    UserEnvelope:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/User' }
+    RegisterRequest:
+      type: object
+      required: [email, password, fullName, phone, dateOfBirth, nationalId, address, region]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 12 }
+        fullName: { type: string }
+        phone: { type: string }
+        dateOfBirth: { type: string, format: date }
+        nationalId: { type: string }
+        address: { type: string }
+        region:
+          type: string
+          enum: [metro, regional, remote]
+    HealthEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            status: { type: string }
+            service: { type: string }
+            version: { type: string }
+            uptimeSeconds: { type: number }
+            checks:
+              type: object
+              additionalProperties:
+                type: object
+                properties:
+                  status: { type: string }
+                  latencyMs: { type: number }
+    CoverageOption:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        limitAmount: { type: string }
+        deductibleAmount: { type: string }
+        premiumFactor: { type: number }
+        mandatory: { type: boolean }
+        waitingPeriodDays: { type: integer }
+        exclusions:
+          type: array
+          items: { type: string }
+        active: { type: boolean }
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        lineOfBusiness: { type: string }
+        description: { type: string }
+        status: { type: string }
+        currentRatingVersion: { type: string }
+        coverages:
+          type: array
+          items: { $ref: '#/components/schemas/CoverageOption' }
+    ProductEnvelope:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Product' }
+    ProductListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Product' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    Customer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerNumber: { type: string }
+        fullName: { type: string }
+        email: { type: string, format: email }
+        phoneMasked: { type: string }
+        nationalIdMasked: { type: string }
+        region: { type: string }
+        riskScore: { type: integer }
+        kycStatus: { type: string }
+    CustomerEnvelope:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Customer' }
+    CustomerListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Customer' }
+        meta: { $ref: '#/components/schemas/Meta' }
+    QuoteRequest:
+      type: object
+      required: [productId, coverages]
+      properties:
+        productId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        region: { type: string, enum: [metro, regional, remote] }
+        billingFrequency: { type: string, enum: [monthly, quarterly, annual] }
+        termMonths: { type: integer, enum: [6, 12] }
+        riskDetails:
+          type: object
+          properties:
+            priorClaims: { type: integer, minimum: 0, maximum: 50 }
+            occupation: { type: string }
+            propertyValue: { type: string }
+            notes: { type: string }
+        coverages:
+          type: array
+          items:
+            type: object
+            required: [coverageOptionId]
+            properties:
+              coverageOptionId: { type: string, format: uuid }
+              limitAmount: { type: string }
+              deductibleAmount: { type: string }
+        validForDays: { type: integer, minimum: 1, maximum: 90 }
+    Quote:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        quoteNumber: { type: string }
+        status: { type: string }
+        productId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        ratingVersion: { type: string }
+        premium:
+          type: object
+          properties:
+            ratingVersion: { type: string }
+            currency: { type: string }
+            subtotal: { type: string }
+            discounts: { type: string }
+            taxes: { type: string }
+            fees: { type: string }
+            total: { type: string }
+            monthlyTotal: { type: string }
+            lines:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  label: { type: string }
+                  amount: { type: string }
+    QuoteEnvelope:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Quote' }
+    EndorsementRequest:
+      type: object
+      required: [type, effectiveDate, reason]
+      properties:
+        type:
+          type: string
+          enum: [add_coverage, remove_coverage, change_limit, change_deductible, change_address, add_insured_party]
+        effectiveDate: { type: string, format: date }
+        reason: { type: string }
+        coverageOptionId: { type: string, format: uuid }
+        limitAmount: { type: string }
+        deductibleAmount: { type: string }
+        address: { type: string }
+        fullName: { type: string }
+    ClaimCreateRequest:
+      type: object
+      required: [policyId, claimType, incidentDate, description, claimAmount, coverages]
+      properties:
+        policyId: { type: string, format: uuid }
+        claimType: { type: string }
+        incidentDate: { type: string, format: date }
+        reportedDate: { type: string, format: date }
+        description: { type: string, minLength: 20 }
+        claimAmount: { type: string, pattern: '^\\d+\\.\\d{2}$' }
+        coverages:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [policyCoverageId, claimedAmount]
+            properties:
+              policyCoverageId: { type: string, format: uuid }
+              claimedAmount: { type: string }
+        documentIds:
+          type: array
+          items: { type: string, format: uuid }
+    ClaimAssessmentRequest:
+      type: object
+      required: [findings, coverageApplicable, exclusionsApplied, recommendedAmount]
+      properties:
+        findings: { type: string, minLength: 10 }
+        coverageApplicable: { type: boolean }
+        exclusionsApplied:
+          type: array
+          items: { type: string }
+        recommendedAmount: { type: string }
+    ClaimDecisionRequest:
+      type: object
+      required: [decision, reason, assessmentId]
+      properties:
+        decision: { type: string, enum: [approve, partially_approve, reject] }
+        approvedAmount: { type: string }
+        reason: { type: string, minLength: 10 }
+        assessmentId: { type: string, format: uuid }
+    Claim:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        claimNumber: { type: string }
+        policyId: { type: string, format: uuid }
+        status: { type: string }
+        claimType: { type: string }
+        incidentDate: { type: string, format: date }
+        claimAmount: { type: string }
+        approvedAmount: { type: string }
+        evidence:
+          type: object
+          properties:
+            complete: { type: boolean }
+            missing:
+              type: array
+              items: { type: string }
+    ClaimEnvelope:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Claim' }

@@ -1,0 +1,73 @@
+groups:
+  - name: insurecore-availability
+    rules:
+      - alert: InsureCoreApiDown
+        expr: up{job="insurecore-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: InsureCore API is not scrapeable
+          description: Prometheus has failed to scrape the API for two minutes.
+
+      - alert: InsureCoreHighErrorRate
+        expr: |
+          sum(rate(insurecore_http_requests_total{status=~"5.."}[5m]))
+            /
+          clamp_min(sum(rate(insurecore_http_requests_total[5m])), 0.001)
+            > 0.02
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 2% of API requests are failing
+          description: The API 5xx ratio has exceeded the error budget for ten minutes.
+
+      - alert: InsureCoreSlowRequests
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(insurecore_http_request_duration_seconds_bucket[5m]))
+          ) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: API p95 latency above 1.5s
+          description: Check database saturation, Redis latency and the premium engine.
+
+      - alert: InsureCorePaymentFailures
+        expr: increase(insurecore_settlements_total{status="failed"}[15m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: Multiple settlement payment failures
+          description: The payment provider may be degraded. Failed attempts are recorded and retryable.
+
+      - alert: InsureCoreOutboxStalled
+        expr: increase(insurecore_outbox_failures_total[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Integration outbox events exhausted retries
+          description: Inspect the outbox table and the worker logs.
+
+  - name: insurecore-dependencies
+    rules:
+      - alert: PostgresDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL exporter is down
+          description: The system of record may be unavailable.
+
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis is unavailable
+          description: Rate limiting falls back to memory and jobs pause; core writes continue.

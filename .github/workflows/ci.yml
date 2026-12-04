@@ -1,0 +1,262 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+
+env:
+  NODE_VERSION: '22'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  static-analysis:
+    name: Typecheck, contracts and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: OpenAPI contract validation
+        run: npm run openapi:check -w @insurecore/api
+      - name: Production build
+        run: npm run build
+      - name: Dependency audit (high and critical)
+        run: npm audit --audit-level=high
+
+  python-tests:
+    name: Python premium and analytics service
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: services/analytics/requirements.txt
+      - run: pip install -r services/analytics/requirements.txt
+      - name: Ruff
+        run: ruff check services/analytics
+      - name: Pytest with coverage
+        working-directory: services/analytics
+        run: pytest --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-coverage
+          path: services/analytics/coverage.xml
+
+  api-tests:
+    name: API integration tests
+    runs-on: ubuntu-latest
+    needs: static-analysis
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: insurecore
+          POSTGRES_USER: insurecore
+          POSTGRES_PASSWORD: insurecore_dev_password
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U insurecore -d insurecore"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6382:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://insurecore:insurecore_dev_password@localhost:5433/insurecore
+      TEST_DATABASE_URL: postgres://insurecore:insurecore_dev_password@localhost:5433/insurecore_test
+      TEST_ANALYTICS_URL: http://127.0.0.1:8100
+      INTERNAL_SERVICE_TOKEN: dev-internal-service-token
+      ANALYTICS_URL: http://127.0.0.1:8100
+      PREMIUM_ENGINE_URL: http://127.0.0.1:8100
+      # Deliberately non-secret CI-only values; production rejects these.
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-long
+      PII_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      PAYMENT_WEBHOOK_SECRET: ci-payment-webhook-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: services/analytics/requirements.txt
+      - run: npm ci
+      - name: Install Python dependencies
+        run: pip install -r services/analytics/requirements.txt
+      - name: Start analytics service on 8100
+        working-directory: services/analytics
+        env:
+          PORT: '8100'
+          DATABASE_URL: postgres://insurecore:insurecore_dev_password@localhost:5433/insurecore
+          INTERNAL_SERVICE_TOKEN: dev-internal-service-token
+        run: |
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8100 > analytics.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8100/healthz > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat analytics.log
+          exit 1
+      - name: API tests with coverage
+        run: npm run test:coverage -w @insurecore/api
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: services/api/coverage
+      - name: Upload analytics log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analytics-log
+          path: services/analytics/analytics.log
+
+  web-tests:
+    name: Web unit tests
+    runs-on: ubuntu-latest
+    needs: static-analysis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Vitest and Testing Library
+        run: npm run test:web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-coverage
+          path: apps/web/coverage
+
+  e2e:
+    name: Playwright end-to-end
+    runs-on: ubuntu-latest
+    needs: [api-tests, web-tests]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: insurecore
+          POSTGRES_USER: insurecore
+          POSTGRES_PASSWORD: insurecore_dev_password
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U insurecore -d insurecore"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6382:6379']
+    env:
+      DATABASE_URL: postgres://insurecore:insurecore_dev_password@localhost:5433/insurecore
+      REDIS_URL: redis://localhost:6382
+      ANALYTICS_URL: http://127.0.0.1:8100
+      PREMIUM_ENGINE_URL: http://127.0.0.1:8100
+      INTERNAL_SERVICE_TOKEN: dev-internal-service-token
+      JWT_ACCESS_SECRET: ci-access-secret-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-at-least-32-characters-long
+      PII_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      PAYMENT_WEBHOOK_SECRET: ci-payment-webhook-secret
+      COOKIE_SECURE: 'false'
+      NODE_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: services/analytics/requirements.txt
+      - run: npm ci
+      - run: pip install -r services/analytics/requirements.txt
+      - name: Start analytics service
+        working-directory: services/analytics
+        run: |
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8100 > analytics.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8100/healthz > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat analytics.log
+          exit 1
+      - name: Migrate and seed demo data
+        run: |
+          npm run db:migrate
+          npm run db:seed
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+
+  docker:
+    name: Container build and compose validation
+    runs-on: ubuntu-latest
+    needs: static-analysis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate compose files
+        run: |
+          docker compose -f infra/docker-compose.yml config > /dev/null
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.app.yml config > /dev/null
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/api/Dockerfile
+          push: false
+          tags: insurecore/api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          tags: insurecore/web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build analytics image
+        uses: docker/build-push-action@v6
+        with:
+          context: services/analytics
+          push: false
+          tags: insurecore/analytics:ci

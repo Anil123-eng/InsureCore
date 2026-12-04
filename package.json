@@ -1,0 +1,43 @@
+{
+  "name": "insurecore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "InsureCore - digital insurance policy, underwriting and claims platform",
+  "workspaces": [
+    "packages/shared",
+    "services/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @insurecore/api\" \"npm run dev -w @insurecore/web\"",
+    "dev:all": "concurrently -n api,web,analytics -c blue,green,magenta \"npm run dev -w @insurecore/api\" \"npm run dev -w @insurecore/web\" \"npm run dev:py\"",
+    "dev:py": "cd services/analytics && .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000",
+    "build": "npm run build -w @insurecore/api && npm run build -w @insurecore/web",
+    "typecheck": "npm run typecheck -w @insurecore/api && npm run typecheck -w @insurecore/web",
+    "lint": "npm run lint -w @insurecore/web",
+    "test": "npm run test -w @insurecore/api && npm run test -w @insurecore/web",
+    "test:api": "npm run test -w @insurecore/api",
+    "test:web": "npm run test -w @insurecore/web",
+    "test:py": "cd services/analytics && .venv/Scripts/python -m pytest",
+    "test:e2e": "npm run test:e2e -w @insurecore/web",
+    "db:migrate": "npm run db:migrate -w @insurecore/api",
+    "db:seed": "npm run db:seed -w @insurecore/api",
+    "db:reset": "npm run db:reset -w @insurecore/api",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "infra:logs": "docker compose -f infra/docker-compose.yml logs -f",
+    "stack:up": "docker compose -f infra/docker-compose.yml -f infra/docker-compose.app.yml up -d --build",
+    "stack:down": "docker compose -f infra/docker-compose.yml -f infra/docker-compose.app.yml down",
+    "smoke": "tsx scripts/smoke.ts",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md,yml,yaml,css}\" --ignore-path .gitignore"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.5.3",
+    "tsx": "^4.19.4",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

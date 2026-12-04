@@ -1,0 +1,20 @@
+[project]
+name = "insurecore-analytics"
+version = "1.0.0"
+description = "InsureCore premium, eligibility and claims-analytics service"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.coverage.run]
+source = ["app"]
