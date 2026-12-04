@@ -1,4 +1,4 @@
-import type { DashboardSummary, Role } from '@insurecore/shared';
+import type { DashboardSummary, Product, Role } from '@insurecore/shared';
 import { queryOne } from '../../db/pool.js';
 import type { AuthContext } from '../../lib/authContext.js';
 import { listClaims } from '../claims/service.js';
@@ -177,7 +177,7 @@ async function cardsFor(auth: AuthContext): Promise<{ cards: Card[]; tasks: Dash
 }
 
 export async function getDashboard(auth: AuthContext): Promise<DashboardSummary> {
-  const [{ cards, tasks }, claims, policies, quotes, premium] = await Promise.all([
+  const [{ cards, tasks }, claims, policies, quotes, premium, availableProducts] = await Promise.all([
     cardsFor(auth),
     listClaims(auth, { page: 1, pageSize: 5, offset: 0 }),
     listPolicies(auth, { page: 1, pageSize: 5, offset: 0 }),
@@ -189,6 +189,40 @@ export async function getDashboard(auth: AuthContext): Promise<DashboardSummary>
          COALESCE(SUM(premium_amount) FILTER (WHERE status = 'pending'), 0)::text AS outstanding
        FROM policies`,
     ),
+    // Fetch available insurance products for policyholders
+    auth.role === 'policyholder'
+      ? queryOne<{ products: Product[] }>(
+          `SELECT COALESCE(json_agg(product_data), '[]'::json) AS products
+           FROM (
+             SELECT json_build_object(
+               'id', p.id,
+               'code', p.code,
+               'name', p.name,
+               'lineOfBusiness', p.line_of_business,
+               'description', p.description,
+               'status', p.status,
+               'coverages', COALESCE((
+                 SELECT json_agg(json_build_object(
+                   'id', co.id,
+                   'code', co.code,
+                   'name', co.name,
+                   'description', co.description,
+                   'limitAmount', co.limit_amount,
+                   'deductibleAmount', co.deductible_amount,
+                   'premiumFactor', co.premium_factor,
+                   'mandatory', co.mandatory,
+                   'waitingPeriodDays', co.waiting_period_days
+                 ))
+                 FROM coverage_options co
+                 WHERE co.product_id = p.id AND co.mandatory = true
+               ), '[]'::json)
+             ) AS product_data
+             FROM products p
+             WHERE p.status = 'active'
+             ORDER BY p.line_of_business, p.name
+           ) sub`)
+          .then(r => ({ products: r?.products ?? [] }))
+      : Promise.resolve({ products: [] as Product[] }),
   ]);
 
   return {
@@ -203,5 +237,6 @@ export async function getDashboard(auth: AuthContext): Promise<DashboardSummary>
       collected: premium?.collected ?? '0.00',
       outstanding: premium?.outstanding ?? '0.00',
     },
+    availableProducts: availableProducts.products,
   };
 }

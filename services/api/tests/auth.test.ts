@@ -25,9 +25,15 @@ describe('authentication and sessions', () => {
   it('registers a policyholder and refuses a duplicate email', async () => {
     const payload = newAccount();
     const created = await request(app).post('/api/v1/auth/register').send(payload).expect(201);
-    expect(created.body.data.accessToken).toBeTruthy();
+    // Registration should NOT return accessToken or set cookies - user must sign in manually
+    expect(created.body.data.accessToken).toBeUndefined();
+    expect(created.body.data.user).toBeTruthy();
     expect(created.body.data.user.role).toBe('policyholder');
     expect(created.body.data.user.email).toBe(payload.email);
+    // No refresh cookie should be set
+    const setCookie = created.headers['set-cookie'];
+    const cookieText = Array.isArray(setCookie) ? setCookie.join(';') : String(setCookie ?? '');
+    expect(cookieText).not.toContain('refresh');
 
     const duplicate = await request(app).post('/api/v1/auth/register').send(payload);
     expect(duplicate.status).toBe(409);
@@ -117,5 +123,23 @@ describe('authentication and sessions', () => {
       .get('/api/v1/admin/users')
       .set(bearer(customer.token));
     expect(forbidden.status).toBe(403);
+  });
+
+  it('allows registered user to sign in and access dashboard', async () => {
+    const payload = newAccount();
+    // Register first
+    await request(app).post('/api/v1/auth/register').send(payload).expect(201);
+    // Then sign in
+    const signIn = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: payload.email, password: payload.password })
+      .expect(200);
+    expect(signIn.body.data.accessToken).toBeTruthy();
+    expect(signIn.body.data.user.role).toBe('policyholder');
+    // Access protected route
+    await request(app)
+      .get('/api/v1/dashboard')
+      .set('Authorization', `Bearer ${signIn.body.data.accessToken}`)
+      .expect(200);
   });
 });

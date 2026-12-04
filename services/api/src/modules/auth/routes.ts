@@ -15,6 +15,7 @@ import {
   logout,
   refreshSession,
   register,
+  type RegisterResult,
   type SessionResult,
 } from './service.js';
 
@@ -57,9 +58,8 @@ authRouter.post(
   rateLimit({ windowMs: 60 * 60_000, max: isTest ? 10_000 : 5, scope: 'register' }),
   async (req, res) => {
     const input = parseBody(req, registerSchema);
-    const session = await register(input, auditContextFrom(req), userAgent(req), clientIp(req));
-    setRefreshCookie(res, session);
-    return created(res, sessionPayload(session));
+    const result = await register(input, auditContextFrom(req), userAgent(req), clientIp(req));
+    return created(res, { user: result.user });
   },
 );
 

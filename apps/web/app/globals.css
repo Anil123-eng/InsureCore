@@ -211,6 +211,11 @@ h3 {
   font-size: 0.78rem;
 }
 
+.field .error-text {
+  color: #7f1d1d;
+  font-size: 0.78rem;
+}
+
 .form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

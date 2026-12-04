@@ -88,12 +88,16 @@ async function createSession(
   };
 }
 
+export interface RegisterResult {
+  user: User;
+}
+
 export async function register(
   input: RegisterInput,
   context: AuditContext,
   userAgent: string | null,
   ip: string | null,
-): Promise<SessionResult> {
+): Promise<RegisterResult> {
   const passwordHash = await hashPassword(input.password);
 
   return withTransaction(async (client) => {
@@ -148,7 +152,7 @@ export async function register(
     });
 
     user.customer_id = customer.rows[0]!.id;
-    return createSession(client, user, userAgent, ip);
+    return { user: mapUser(user) };
   });
 }
 

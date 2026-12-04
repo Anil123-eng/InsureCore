@@ -39,14 +39,13 @@ export const phoneSchema = z
   .trim()
   .regex(/^[+()\d\s-]{7,24}$/, 'Enter a valid phone number');
 
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/;
+
 export const passwordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
   .max(128)
-  .regex(/[A-Z]/, 'Include an uppercase letter')
-  .regex(/[a-z]/, 'Include a lowercase letter')
-  .regex(/\d/, 'Include a number')
-  .regex(/[^A-Za-z0-9]/, 'Include a symbol');
+  .regex(passwordRegex, 'Password must include uppercase, lowercase, number, and special character');
 
 export const personNameSchema = z
   .string()

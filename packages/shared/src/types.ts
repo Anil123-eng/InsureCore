@@ -404,14 +404,15 @@ export interface VerificationResult {
   providerReference: string;
   customer: Customer;
 }
-
-export interface DashboardSummary {  role: Role;
+export interface DashboardSummary {
+  role: Role;
   cards: Array<{ key: string; label: string; value: number; hint?: string }>;
   recentClaims: Claim[];
   recentPolicies: Policy[];
   recentQuotes: Quote[];
   tasks: Array<{ id: string; title: string; detail: string; href: string; tone?: string }>;
   premium: { written: string; collected: string; outstanding: string };
+  availableProducts: Product[];
 }
 
 export interface HealthStatus {

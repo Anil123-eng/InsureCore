@@ -769,5 +769,6 @@ export function emptyDashboard(role: Role): DashboardSummary {
     recentQuotes: [],
     tasks: [],
     premium: { written: '0.00', collected: '0.00', outstanding: '0.00' },
+    availableProducts: [],
   };
 }

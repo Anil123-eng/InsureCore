@@ -7,6 +7,14 @@ import { formatDateTime, humanise } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { Badge, ErrorAlert, Field, Loading, PageHeader, Success } from '@/components/ui';
 
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/;
+
+function validatePassword(password: string): string | null {
+  if (password.length < 8) return 'Password must be at least 8 characters';
+  if (!PASSWORD_REGEX.test(password)) return 'Password must include uppercase, lowercase, number, and special character';
+  return null;
+}
+
 export default function ProfilePage() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<User | null>(null);
@@ -14,19 +22,34 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     api.get<User>('/auth/me').then((result) => setProfile(result.data)).catch(setError);
   }, []);
 
+  function updateForm(key: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+    if (formErrors[key]) {
+      setFormErrors((current) => ({ ...current, [key]: '' }));
+    }
+  }
+
+  function validatePasswordForm(): boolean {
+    const newErrors: Record<string, string> = {};
+    if (!form.currentPassword) newErrors.currentPassword = 'Current password is required';
+    const newPasswordError = validatePassword(form.newPassword);
+    if (newPasswordError) newErrors.newPassword = newPasswordError;
+    if (form.newPassword !== form.confirm) newErrors.confirm = 'The new passwords do not match.';
+    setFormErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }
+
   async function changePassword(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    if (form.newPassword !== form.confirm) {
-      setError(new Error('The new passwords do not match.'));
-      return;
-    }
+    if (!validatePasswordForm()) return;
     setBusy(true);
     try {
       await api.post('/auth/change-password', {
@@ -70,13 +93,16 @@ export default function ProfilePage() {
         <form className="card" onSubmit={changePassword}>
           <h2>Change password</h2>
           <Field label="Current password" htmlFor="currentPassword">
-            <input id="currentPassword" className="input" type="password" autoComplete="current-password" value={form.currentPassword} onChange={(e) => setForm((c) => ({ ...c, currentPassword: e.target.value }))} required />
+            <input id="currentPassword" className="input" type="password" autoComplete="current-password" value={form.currentPassword} onChange={(e) => updateForm('currentPassword', e.target.value)} required />
+            {formErrors.currentPassword && <span className="error-text">{formErrors.currentPassword}</span>}
           </Field>
           <Field label="New password" htmlFor="newPassword" hint="At least 8 characters with upper, lower, number and symbol.">
-            <input id="newPassword" className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={(e) => setForm((c) => ({ ...c, newPassword: e.target.value }))} required minLength={8} />
+            <input id="newPassword" className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={(e) => updateForm('newPassword', e.target.value)} required minLength={8} />
+            {formErrors.newPassword && <span className="error-text">{formErrors.newPassword}</span>}
           </Field>
           <Field label="Confirm new password" htmlFor="confirm">
-            <input id="confirm" className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm((c) => ({ ...c, confirm: e.target.value }))} required minLength={8} />
+            <input id="confirm" className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => updateForm('confirm', e.target.value)} required minLength={8} />
+            {formErrors.confirm && <span className="error-text">{formErrors.confirm}</span>}
           </Field>
           <button className="btn" type="submit" disabled={busy}>{busy ? 'Updating…' : 'Change password'}</button>
         </form>

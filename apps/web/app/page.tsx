@@ -73,6 +73,57 @@ const plans = [
   },
 ];
 
+const insuranceCategories = [
+  {
+    name: 'Health Insurance',
+    icon: '🏥',
+    description: 'Comprehensive medical coverage for individuals and families',
+    plans: ['Individual Health', 'Family Floater', 'Senior Citizen', 'Critical Illness'],
+    startingPrice: '₹342/mo',
+    cta: 'View Plans',
+  },
+  {
+    name: 'Life Insurance',
+    icon: '👨‍👩‍👧‍👦',
+    description: 'Financial protection for your loved ones',
+    plans: ['Whole Life', 'Endowment', 'Money Back', 'ULIP'],
+    startingPrice: '₹458/mo',
+    cta: 'View Plans',
+  },
+  {
+    name: 'Term Insurance',
+    icon: '📋',
+    description: 'Pure protection at affordable premiums',
+    plans: ['Level Term', 'Decreasing Term', 'Return of Premium', 'Joint Term'],
+    startingPrice: '₹292/mo',
+    cta: 'View Plans',
+  },
+  {
+    name: 'Vehicle Insurance',
+    icon: '🚗',
+    description: 'Complete coverage for cars, bikes, and commercial vehicles',
+    plans: ['Comprehensive', 'Third-Party', 'Own Damage', 'Zero Depreciation'],
+    startingPrice: '₹116/mo',
+    cta: 'View Plans',
+  },
+  {
+    name: 'Travel Insurance',
+    icon: '✈️',
+    description: 'Peace of mind for domestic and international trips',
+    plans: ['Single Trip', 'Multi-Trip', 'Student Travel', 'Senior Travel'],
+    startingPrice: '₹83/mo',
+    cta: 'View Plans',
+  },
+  {
+    name: 'Home Insurance',
+    icon: '🏠',
+    description: 'Protect your home and belongings against unforeseen events',
+    plans: ['Structure Only', 'Contents Only', 'Comprehensive', 'Tenant Insurance'],
+    startingPrice: '₹208/mo',
+    cta: 'View Plans',
+  },
+];
+
 const testimonials = [
   {
     quote: 'InsureCore transformed how we handle policies. What used to take weeks now takes minutes. The claims workflow is a game-changer.',
@@ -242,6 +293,36 @@ export default function HomePage() {
                   <Link href="/register" className={`btn ${plan.popular ? 'primary' : 'outline'} btn-block`}>
                     {plan.cta}
                   </Link>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="insurance-categories" className="insurance-categories" aria-labelledby="insurance-title">
+          <div className="container">
+            <header className="section-header">
+              <h2 id="insurance-title" className="section-title">Explore Insurance Plans</h2>
+              <p className="section-subtitle">Browse our insurance categories to find the right coverage for your needs. All prices shown are illustrative demo estimates — not real insurance quotes.</p>
+            </header>
+            <div className="categories-grid">
+              {insuranceCategories.map((category) => (
+                <article key={category.name} className="category-card">
+                  <div className="category-icon">{category.icon}</div>
+                  <h3 className="category-title">{category.name}</h3>
+                  <p className="category-desc">{category.description}</p>
+                  <div className="category-plans">
+                    {category.plans.map((plan) => (
+                      <span key={plan} className="plan-tag">{plan}</span>
+                    ))}
+                  </div>
+                  <div className="category-footer">
+                    <span className="category-price">Starting at <strong>{category.startingPrice}</strong></span>
+                    <Link href={`/products?category=${encodeURIComponent(category.name)}`} className="btn outline btn-sm">
+                      {category.cta}
+                    </Link>
+                  </div>
+                  <p className="category-disclaimer">* Illustrative demo estimates only</p>
                 </article>
               ))}
             </div>
@@ -467,6 +548,22 @@ export default function HomePage() {
         .cta-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-bottom: 24px; }
         .cta-note { font-size: 0.8rem; opacity: 0.6; margin: 0; }
         .cta-note a { color: #0ea5a4; text-decoration: underline; }
+
+        /* Insurance Categories */
+        .insurance-categories { padding: 100px 0; background: #ffffff; }
+        .categories-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+        .category-card { background: #fafafa; border: 1px solid #e8e8f0; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; transition: all 0.3s; }
+        .category-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.08); border-color: #0ea5a4; }
+        .category-icon { font-size: 2.5rem; margin-bottom: 16px; display: block; }
+        .category-title { font-size: 1.25rem; font-weight: 700; color: #1a1a2e; margin: 0 0 12px; }
+        .category-desc { color: #4a4a6a; line-height: 1.7; margin: 0 0 16px; font-size: 0.95rem; }
+        .category-plans { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+        .plan-tag { background: #f0fdfd; color: #0ea5a4; padding: 4px 12px; border-radius: 100px; font-size: 0.75rem; font-weight: 600; }
+        .category-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 16px; border-top: 1px solid #e8e8f0; }
+        .category-price { font-size: 0.95rem; color: #4a4a6a; }
+        .category-price strong { color: #0ea5a4; font-size: 1.1rem; }
+        .btn-sm { padding: 8px 16px; font-size: 0.85rem; }
+        .category-disclaimer { font-size: 0.7rem; color: #9a9aab; margin: 8px 0 0; text-align: center; }
 
         /* Footer */
         .footer { background: #1a1a2e; color: #fff; padding: 60px 0 24px; }

@@ -6,20 +6,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/api';
 
-const DEMO = [
-  { email: 'customer@insurecore.test', label: 'Policyholder' },
-  { email: 'agent@insurecore.test', label: 'Agent' },
-  { email: 'underwriter@insurecore.test', label: 'Underwriter' },
-  { email: 'claims@insurecore.test', label: 'Claims officer' },
-  { email: 'finance@insurecore.test', label: 'Finance officer' },
-  { email: 'admin@insurecore.test', label: 'Administrator' },
-];
-
 export default function LoginPage() {
   const { login, user } = useAuth();
   const router = useRouter();
-  const [email, setEmail] = useState('customer@insurecore.test');
-  const [password, setPassword] = useState('InsureCore!2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -75,7 +66,7 @@ export default function LoginPage() {
         <div style={{ width: '100%', maxWidth: 360 }}>
           <h2 style={{ fontSize: '1.4rem' }}>Sign in</h2>
           <p className="muted small mt-1" style={{ marginBottom: 22 }}>
-            Use a demo account or your own credentials.
+            Enter your credentials to access your account.
           </p>
           {error ? <div className="alert error">{errorMessage(error)}</div> : null}
           <form onSubmit={submit}>
@@ -110,25 +101,6 @@ export default function LoginPage() {
           <p className="small muted mt-3">
             New policyholder? <Link href="/register">Create an account</Link>
           </p>
-          <div className="divider" />
-          <p className="small muted" style={{ marginBottom: 8 }}>
-            Demo accounts (password <code>InsureCore!2026</code>)
-          </p>
-          <div className="row">
-            {DEMO.map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                className="btn secondary small"
-                onClick={() => {
-                  setEmail(account.email);
-                  setPassword('InsureCore!2026');
-                }}
-              >
-                {account.label}
-              </button>
-            ))}
-          </div>
         </div>
       </section>
     </div>

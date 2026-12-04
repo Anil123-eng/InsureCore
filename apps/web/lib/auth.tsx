@@ -56,9 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(async (input: RegisterInput) => {
     setError(null);
-    const result = await api.post<SessionPayload>('/auth/register', input);
-    setAccessToken(result.data.accessToken);
-    setUser(result.data.user);
+    const result = await api.post<{ user: User }>('/auth/register', input);
     return result.data.user;
   }, []);
 
