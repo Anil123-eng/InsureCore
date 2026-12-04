@@ -9,10 +9,10 @@ function envBool(name: string, fallback: boolean): boolean {
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4006),
   API_BASE_PATH: z.string().startsWith('/').default('/api/v1'),
-  PUBLIC_API_URL: z.string().url().default('http://localhost:4000'),
-  WEB_ORIGIN: z.string().default('http://localhost:3000'),
+  PUBLIC_API_URL: z.string().url().default('http://localhost:4006'),
+  WEB_ORIGIN: z.string().default('http://localhost:3006'),
   TRUST_PROXY: z.string().default('loopback'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
@@ -39,8 +39,8 @@ const envSchema = z.object({
 
   PII_ENCRYPTION_KEY: z.string().min(16).default('dev-pii-key-please-change-32-bytes!!'),
 
-  ANALYTICS_URL: z.string().url().default('http://localhost:8000'),
-  PREMIUM_ENGINE_URL: z.string().url().default('http://localhost:8000'),
+  ANALYTICS_URL: z.string().url().default('http://localhost:8004'),
+  PREMIUM_ENGINE_URL: z.string().url().default('http://localhost:8004'),
   ANALYTICS_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(2500),
   ANALYTICS_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   INTERNAL_SERVICE_TOKEN: z.string().min(8).default('dev-internal-service-token'),

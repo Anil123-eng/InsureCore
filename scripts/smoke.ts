@@ -6,7 +6,7 @@
  * Usage: API_URL=https://localhost/api/v1 SMOKE_EMAIL=admin@insurecore.test \
  *        SMOKE_PASSWORD='InsureCore!2026' npm run smoke
  */
-const base = (process.env.API_URL ?? 'http://localhost:4000/api/v1').replace(/\/$/, '');
+const base = (process.env.API_URL ?? 'http://localhost:4006/api/v1').replace(/\/$/, '');
 const email = process.env.SMOKE_EMAIL ?? 'admin@insurecore.test';
 const password = process.env.SMOKE_PASSWORD ?? 'InsureCore!2026';
 

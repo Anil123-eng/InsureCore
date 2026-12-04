@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-const apiOrigin = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
+const apiOrigin = process.env.API_INTERNAL_URL ?? 'http://localhost:4006';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

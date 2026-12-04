@@ -15,7 +15,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3006',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -28,13 +28,13 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm run dev -w @insurecore/api',
-      url: 'http://localhost:4000/healthz',
+      url: 'http://localhost:4006/healthz',
       reuseExistingServer: true,
       timeout: 120_000,
     },
     {
       command: 'npm run dev -w @insurecore/web',
-      url: 'http://localhost:3000',
+      url: 'http://localhost:3006',
       reuseExistingServer: true,
       timeout: 120_000,
     },

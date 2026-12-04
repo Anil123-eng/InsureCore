@@ -8,7 +8,7 @@ services:
     container_name: insurecore-analytics
     restart: unless-stopped
     environment:
-      PORT: 8000
+      PORT: 8004
       LOG_LEVEL: ${LOG_LEVEL:-info}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-service-token}
       DATABASE_URL: postgres://${POSTGRES_USER:-insurecore}:${POSTGRES_PASSWORD:-insurecore_dev_password}@postgres:5432/${POSTGRES_DB:-insurecore}
@@ -17,7 +17,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()"]
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/healthz').read()"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -31,7 +31,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      PORT: 4000
+      PORT: 4006
       API_BASE_PATH: /api/v1
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://localhost}
       WEB_ORIGIN: ${WEB_ORIGIN:-https://localhost}
@@ -50,8 +50,8 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-localhost}
       BCRYPT_ROUNDS: '12'
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY in .env}
-      ANALYTICS_URL: http://analytics:8000
-      PREMIUM_ENGINE_URL: http://analytics:8000
+      ANALYTICS_URL: http://analytics:8004
+      PREMIUM_ENGINE_URL: http://analytics:8004
       ANALYTICS_TIMEOUT_MS: '2500'
       ANALYTICS_RETRIES: '2'
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-internal-service-token}
@@ -80,17 +80,8 @@ services:
       SERVICE_NAME: insurecore-api
       SERVICE_VERSION: 1.0.0
       RUN_MIGRATIONS: 'true'
-    volumes:
-      - documents:/app/storage/documents
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      analytics:
-        condition: service_healthy
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4006/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -138,15 +129,15 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      PORT: 3000
-      API_INTERNAL_URL: http://api:4000
+      PORT: 3006
+      API_INTERNAL_URL: http://api:4006
       NEXT_PUBLIC_API_BASE_URL: /api/backend/v1
       NEXT_PUBLIC_APP_NAME: InsureCore
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3006/login').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 10

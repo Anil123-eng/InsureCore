@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @insurecore/api\" \"npm run dev -w @insurecore/web\"",
     "dev:all": "concurrently -n api,web,analytics -c blue,green,magenta \"npm run dev -w @insurecore/api\" \"npm run dev -w @insurecore/web\" \"npm run dev:py\"",
-    "dev:py": "cd services/analytics && .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000",
+    "dev:py": "cd services/analytics && .venv/Scripts/python -m uvicorn app.main:app --reload --port 8004",
     "build": "npm run build -w @insurecore/api && npm run build -w @insurecore/web",
     "typecheck": "npm run typecheck -w @insurecore/api && npm run typecheck -w @insurecore/web",
     "lint": "npm run lint -w @insurecore/web",

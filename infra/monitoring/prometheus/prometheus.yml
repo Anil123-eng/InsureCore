@@ -19,7 +19,7 @@ scrape_configs:
       type: Bearer
       credentials_file: /etc/prometheus/metrics-token
     static_configs:
-      - targets: ['api:4000']
+      - targets: ['api:4006']
 
   - job_name: postgres
     static_configs:
