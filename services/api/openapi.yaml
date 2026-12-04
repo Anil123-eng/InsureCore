@@ -185,7 +185,7 @@ paths:
               required: [currentPassword, newPassword]
               properties:
                 currentPassword: { type: string }
-                newPassword: { type: string, minLength: 12 }
+                newPassword: { type: string, minLength: 8 }
       responses:
         '200':
           description: Password changed
@@ -923,7 +923,7 @@ components:
       required: [email, password, fullName, phone, dateOfBirth, nationalId, address, region]
       properties:
         email: { type: string, format: email }
-        password: { type: string, minLength: 12 }
+        password: { type: string, minLength: 8 }
         fullName: { type: string }
         phone: { type: string }
         dateOfBirth: { type: string, format: date }

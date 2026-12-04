@@ -41,7 +41,7 @@ export const phoneSchema = z
 
 export const passwordSchema = z
   .string()
-  .min(12, 'Password must be at least 12 characters')
+  .min(8, 'Password must be at least 8 characters')
   .max(128)
   .regex(/[A-Z]/, 'Include an uppercase letter')
   .regex(/[a-z]/, 'Include a lowercase letter')

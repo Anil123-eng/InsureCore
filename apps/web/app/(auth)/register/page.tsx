@@ -62,8 +62,8 @@ export default function RegisterPage() {
           <div className="form-row">
             <div className="field">
               <label htmlFor="password">Password</label>
-              <input id="password" className="input" type="password" value={form.password} onChange={(e) => update('password', e.target.value)} required minLength={12} />
-              <span className="hint">At least 12 characters with upper, lower and a number.</span>
+              <input id="password" className="input" type="password" value={form.password} onChange={(e) => update('password', e.target.value)} required minLength={8} />
+              <span className="hint">At least 8 characters with upper, lower, number and symbol.</span>
             </div>
             <div className="field">
               <label htmlFor="phone">Phone</label>

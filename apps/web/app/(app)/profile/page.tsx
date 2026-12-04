@@ -72,11 +72,11 @@ export default function ProfilePage() {
           <Field label="Current password" htmlFor="currentPassword">
             <input id="currentPassword" className="input" type="password" autoComplete="current-password" value={form.currentPassword} onChange={(e) => setForm((c) => ({ ...c, currentPassword: e.target.value }))} required />
           </Field>
-          <Field label="New password" htmlFor="newPassword" hint="At least 12 characters with upper, lower and a number.">
-            <input id="newPassword" className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={(e) => setForm((c) => ({ ...c, newPassword: e.target.value }))} required minLength={12} />
+          <Field label="New password" htmlFor="newPassword" hint="At least 8 characters with upper, lower, number and symbol.">
+            <input id="newPassword" className="input" type="password" autoComplete="new-password" value={form.newPassword} onChange={(e) => setForm((c) => ({ ...c, newPassword: e.target.value }))} required minLength={8} />
           </Field>
           <Field label="Confirm new password" htmlFor="confirm">
-            <input id="confirm" className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm((c) => ({ ...c, confirm: e.target.value }))} required minLength={12} />
+            <input id="confirm" className="input" type="password" autoComplete="new-password" value={form.confirm} onChange={(e) => setForm((c) => ({ ...c, confirm: e.target.value }))} required minLength={8} />
           </Field>
           <button className="btn" type="submit" disabled={busy}>{busy ? 'Updating…' : 'Change password'}</button>
         </form>
