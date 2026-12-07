@@ -41,7 +41,7 @@ test.describe('authentication and role-aware navigation', () => {
     await page.getByLabel('Email').fill('customer@insurecore.test');
     await page.getByLabel('Password').fill('wrong-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.locator('.alert.error')).toContainText('invalid email or password');
+    await expect(page.locator('.alert.error')).toContainText('Invalid email or password');
     await expect(page).toHaveURL(/\/login/);
   });
 });
