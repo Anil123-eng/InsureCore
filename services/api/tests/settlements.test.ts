@@ -143,8 +143,12 @@ describe('settlements and payments', () => {
         .set('Idempotency-Key', idempotencyKey())
         .send({ simulateFailure: false }),
     ]);
-    const statuses = [left.status, right.status].sort();
-    expect(statuses).toEqual([200, 409]);
+    // If the requests overlap, the loser sees `processing` and gets 409. If the
+    // first has already committed by the time the second starts, the retry is a
+    // safe idempotent replay and gets 200. Either way only one payment is made.
+    const statuses = [left.status, right.status].sort((a, b) => a - b);
+    expect(statuses[0]).toBe(200);
+    expect([200, 409]).toContain(statuses[1]);
     expect(await paymentCount(settlementId)).toBe(1);
   });
 });
