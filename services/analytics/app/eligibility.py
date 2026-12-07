@@ -145,7 +145,8 @@ def check_eligibility(request: EligibilityRequest) -> EligibilityResult:
 
     if hard_stop or payable_total <= 0:
         decision = "not_eligible"
-        if payable_total <= 0 and not any(r.code in {"DUPLICATE_CLAIM", "POLICY_NOT_ACTIVE", "OUTSIDE_POLICY_PERIOD"} for r in reasons):
+        hard_stop_codes = {"DUPLICATE_CLAIM", "POLICY_NOT_ACTIVE", "OUTSIDE_POLICY_PERIOD"}
+        if payable_total <= 0 and not any(r.code in hard_stop_codes for r in reasons):
             reasons.append(
                 EligibilityReason(
                     code="ZERO_PAYABLE",

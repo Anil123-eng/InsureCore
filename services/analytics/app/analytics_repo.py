@@ -63,9 +63,12 @@ def summary(date_from: date, date_to: date) -> dict[str, Any]:
                 COALESCE(sum(approved_amount) FILTER (
                     WHERE status IN ('approved', 'partially_approved', 'settled')
                 ), 0) AS approved_amount,
-                COALESCE(sum(approved_amount) FILTER (WHERE status = 'settled'), 0) AS settled_amount,
-                COALESCE(avg(processing_days) FILTER (WHERE decided_at IS NOT NULL), 0) AS avg_processing_days,
-                COALESCE(avg(settlement_days) FILTER (WHERE settled_at IS NOT NULL), 0) AS avg_settlement_days
+                COALESCE(sum(approved_amount) FILTER (WHERE status = 'settled'), 0)
+                    AS settled_amount,
+                COALESCE(avg(processing_days) FILTER (WHERE decided_at IS NOT NULL), 0)
+                    AS avg_processing_days,
+                COALESCE(avg(settlement_days) FILTER (WHERE settled_at IS NOT NULL), 0)
+                    AS avg_settlement_days
             FROM scoped
         ),
         premium AS (
@@ -129,7 +132,8 @@ def breakdown(date_from: date, date_to: date, dimension: str) -> list[dict[str, 
                COALESCE(sum(approved_amount) FILTER (
                    WHERE status IN ('approved', 'partially_approved', 'settled')
                ), 0) AS approved_amount,
-               COALESCE(avg(processing_days) FILTER (WHERE decided_at IS NOT NULL), 0) AS avg_processing_days
+               COALESCE(avg(processing_days) FILTER (WHERE decided_at IS NOT NULL), 0)
+                   AS avg_processing_days
           FROM v_claim_analytics
          WHERE incident_date BETWEEN %(date_from)s AND %(date_to)s
          GROUP BY {column}

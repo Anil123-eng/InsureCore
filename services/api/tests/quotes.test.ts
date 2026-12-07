@@ -138,11 +138,13 @@ describe('quotes and policy issuance', () => {
       })
       .expect(201);
 
-    const other = await request(app)
+    const otherEmail = `other-${Date.now()}@example.com`;
+    const otherPassword = 'StrongPass123!';
+    await request(app)
       .post('/api/v1/auth/register')
       .send({
-        email: `other-${Date.now()}@example.com`,
-        password: 'StrongPass123!',
+        email: otherEmail,
+        password: otherPassword,
         fullName: 'Sipho Nkosi',
         phone: '+15550100444',
         dateOfBirth: '1988-02-02',
@@ -151,10 +153,11 @@ describe('quotes and policy issuance', () => {
         region: 'regional',
       })
       .expect(201);
+    const other = await login(otherEmail, otherPassword);
 
     const forbidden = await request(app)
       .get(`/api/v1/quotes/${quote.body.data.id}`)
-      .set(bearer(other.body.data.accessToken));
+      .set(bearer(other.token));
     expect([403, 404]).toContain(forbidden.status);
   });
 });

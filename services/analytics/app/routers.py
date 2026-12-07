@@ -84,7 +84,12 @@ def analytics_breakdown(
         raise HTTPException(status_code=422, detail=str(error)) from error
     except analytics_repo.AnalyticsUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
-    return {"dimension": dimension, "dateFrom": start.isoformat(), "dateTo": end.isoformat(), "rows": rows}
+    return {
+        "dimension": dimension,
+        "dateFrom": start.isoformat(),
+        "dateTo": end.isoformat(),
+        "rows": rows,
+    }
 
 
 @analysis.get("/expiring-policies")

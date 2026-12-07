@@ -34,11 +34,13 @@ describe('document handling', () => {
     expect(download.headers['content-type']).toContain('application/pdf');
     expect(download.headers['cache-control']).toContain('no-store');
 
-    const stranger = await request(app)
+    const strangerEmail = `docs-${Date.now()}@example.com`;
+    const strangerPassword = 'StrongPass123!';
+    await request(app)
       .post('/api/v1/auth/register')
       .send({
-        email: `docs-${Date.now()}@example.com`,
-        password: 'StrongPass123!',
+        email: strangerEmail,
+        password: strangerPassword,
         fullName: 'Bongani Zulu',
         phone: '+15550100666',
         dateOfBirth: '1985-05-05',
@@ -47,9 +49,10 @@ describe('document handling', () => {
         region: 'metro',
       })
       .expect(201);
+    const stranger = await login(strangerEmail, strangerPassword);
     const denied = await request(app)
       .get(`/api/v1/documents/${first.body.data.id}/content`)
-      .set(bearer(stranger.body.data.accessToken));
+      .set(bearer(stranger.token));
     expect(denied.status).toBe(403);
   });
 

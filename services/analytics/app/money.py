@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Iterable
 
 CENT = Decimal("0.01")
 
@@ -15,7 +15,7 @@ def d(value: object, default: str = "0") -> Decimal:
         return value
     if isinstance(value, bool):
         return Decimal(int(value))
-    if isinstance(value, (int, str)):
+    if isinstance(value, int | str):
         return Decimal(str(value))
     if isinstance(value, float):
         # JSON numbers arrive as float; str() keeps the shortest repr.

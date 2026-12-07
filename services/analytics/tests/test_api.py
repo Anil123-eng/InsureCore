@@ -74,7 +74,9 @@ def test_invalid_premium_payload_returns_422():
 
 
 def test_eligibility_endpoint_returns_decision():
-    response = TestClient(app).post("/v1/eligibility/check", json=ELIGIBILITY_PAYLOAD, headers=TOKEN)
+    response = TestClient(app).post(
+        "/v1/eligibility/check", json=ELIGIBILITY_PAYLOAD, headers=TOKEN
+    )
     assert response.status_code == 200
     body = response.json()
     assert body["decision"] == "partially_eligible"

@@ -1,8 +1,9 @@
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
-from app.models import CoverageInput, PremiumQuoteRequest
+from app.models import PremiumQuoteRequest
 from app.money import allocate, money, q2
 from app.premium import calculate_premium
 
@@ -58,7 +59,14 @@ def test_premium_applies_age_region_channel_and_term_factors():
         )
     )
     # 1.45 (age 66+) * 1.20 (metro) * 0.92 (online) * 0.55 (6 months) * 1.15
-    expected_subtotal = q2(Decimal("100") * Decimal("1.45") * Decimal("1.20") * Decimal("0.92") * Decimal("0.55") * Decimal("1.15"))
+    expected_subtotal = q2(
+        Decimal("100")
+        * Decimal("1.45")
+        * Decimal("1.20")
+        * Decimal("0.92")
+        * Decimal("0.55")
+        * Decimal("1.15")
+    )
     assert result.subtotal == expected_subtotal
     assert result.monthly_total == q2(result.total / 6)
 
@@ -88,7 +96,7 @@ def test_negative_and_zero_limit_units_are_rejected():
 
 
 def test_coverage_validation_rejects_deductible_at_or_above_limit():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         PremiumQuoteRequest.model_validate(
             {
                 "productCode": "P",

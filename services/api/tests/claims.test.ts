@@ -164,11 +164,13 @@ describe('claims workflow', () => {
       .send(decisionBody(fixture.assessmentId));
     expect(forbiddenDecision.status).toBe(403);
 
-    const stranger = await request(app)
+    const strangerEmail = `stranger-${Date.now()}@example.com`;
+    const strangerPassword = 'StrongPass123!';
+    await request(app)
       .post('/api/v1/auth/register')
       .send({
-        email: `stranger-${Date.now()}@example.com`,
-        password: 'StrongPass123!',
+        email: strangerEmail,
+        password: strangerPassword,
         fullName: 'Lerato Khumalo',
         phone: '+15550100555',
         dateOfBirth: '1990-03-03',
@@ -177,10 +179,11 @@ describe('claims workflow', () => {
         region: 'metro',
       })
       .expect(201);
+    const stranger = await login(strangerEmail, strangerPassword);
 
     const read = await request(app)
       .get(`/api/v1/claims/${fixture.claimId}`)
-      .set(bearer(stranger.body.data.accessToken));
+      .set(bearer(stranger.token));
     expect(read.status).toBe(403);
   });
 

@@ -56,7 +56,9 @@ def _age_factor(config: dict[str, Any], age: int) -> Decimal:
     return Decimal("1")
 
 
-def _mapping_factor(config: dict[str, Any], key: str, choice: str, defaults: dict[str, str]) -> Decimal:
+def _mapping_factor(
+    config: dict[str, Any], key: str, choice: str, defaults: dict[str, str]
+) -> Decimal:
     mapping = config.get(key)
     if isinstance(mapping, dict):
         if choice not in mapping:
